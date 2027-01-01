@@ -218,8 +218,8 @@ Live results and screenshots from the deployed Streamlit app ([https://cpg-trade
 
 *Summary Output Cards:* **38** Active Events · **`$20,569`** Cash Spend · **`+$6,599`** Net Incr. GP · **`+24.6%`** True ROI · **`PASS (0 viol.)`** Compliant.
 
-1. **Tab 1 — Promo Calendar & Rules:** ![Promo Calendar & Rules](screenshots/ui_tab1_calendar.png)
-2. **Tab 2 — Multi-Agent Flow & Traceability:** ![Multi-Agent Flow](screenshots/ui_tab2_agents.png)
+1. **PASS Case — Optimized Plan (`0` violations):** ![PASS Case](screenshots/ui_pass_case.png)
+2. **FAIL Case — Legacy Last-Year Plan (`6` violations):** ![FAIL Case](screenshots/ui_fail_case.png)
 
 ## Conclusion & Workflow Walkthrough
 
