@@ -162,7 +162,7 @@ ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers
 
 ## 5. Agentic AI Section (Orchestration, Retry Loop & Human Gate)
 
-*Honest limit:* Normal batch scoring (`Data → ML → Optimizer → Rules`) works fine as a **plain Python script**. Agents add value for **interactive requests, retrying failed constraints (max 3 rounds), pulling review context, and gating human sign-off**. *(See the single full end-to-end vertical workflow diagram covering all 8 agents/tools and the ML pipeline in **Appendix C**.)*
+*Honest limit:* Normal batch scoring (`Data → ML → Optimizer → Rules`) works fine as a **plain Python script**. Agents add value for **interactive requests, retrying failed constraints (max 3 rounds), pulling review context, and gating human sign-off**. *(See the single full end-to-end vertical workflow diagram covering all 8 agents/tools and the ML pipeline in **Appendix D**.)*
 
 ```mermaid
 flowchart TD
@@ -217,12 +217,42 @@ flowchart TD
 | **Monitoring** | Streamlit KPI scorecard | Forecast drift, data freshness, tool errors/loops, cost/latency, override rate |
 | **Feedback** | `long_term_memory.jsonl` | Post-event actuals + planner overrides → **monthly retraining** |
 
-### Simple Start / Stop Rules & Practical Risks
-- **Widen rollout** when approved plans have **0 violations**, promo WAPE beats planners by **≥15 pts**, acceptance is **≥70%**, and realized GP beats last year.
-- **Stop / roll back** if any rule violation slips through, forecast error jumps **>5 pts** for 2 cycles, planner overrides exceed **50%**, or data is **>7 days** stale → switch to read-only advisory mode.
-- **Two easy fixes for common real-world bugs:**
-  1. *Same SKU picked every week?* Cap promos per SKU per quarter and limit category concentration.
-  2. *Solver timeout or LLM outage?* Return the best valid plan found so far (or skip LLM text and show plain tables).
+### Rollout Go / No-Go Criteria, Rollback & Failure-Mode Fallbacks
+- **Go / widen rollout (`Shadow → Assisted → Full`):** `0` contract violations reaching approval · holdout/shadow promo WAPE beats planners by **≥15 pts** · planner acceptance **≥70%** · positive realized GP vs. last year.
+- **Stop / rollback kill-switch triggers:** Any contract violation slips past the rule gate, promo WAPE degrades **> +5 pts** for 2 consecutive cycles, override rate **> 50%**, or data freshness lag **> 7 days** → **kill-switch flips to read-only advisory**, reverting TPM submission to the last signed calendar while root-causing in the audit log.
+- **Failure-mode fallbacks (built into the demo pattern):**
+  - *Optimizer timeout / infeasible pin:* Return best valid incumbent flagged `"suboptimal"`, or drop the conflicting override pin in Round 3 and show open violations.
+  - *LLM API outage / missing token / untraced number:* Core `Data → ML → Optimizer → Rules` pipeline still runs and renders **deterministic Python rationale templates** cleanly.
+  - *Same SKU picked every week:* Cap promos per SKU per quarter and add category diversity limits.
+  - *Sparse SKU / cold-start:* `Ridge` regularization + category-average elasticity fallback when historical promos are scarce.
+
+## Appendix: Prototype Dataset Design & Retailer Contracts (`prototype_data/`)
+
+| File (`prototype_data/`) | Rows / Size | Contents & Purpose |
+|---|---|---|
+| `sku_master.csv` | 6 SKUs | 3 categories (`Chips`, `Crackers`, `Nuts`), 2 close-substitute pairs (`SKU_01/02`, `SKU_04/05`), prices, COGS |
+| `pos_sellout_sku_store_week.csv` | 1,872 rows | `6 SKUs × 6 stores × 52 wks` POS sell-out (seasonality, holidays, dips, cannibalization) |
+| `shipments_weekly.csv` | 1,872 rows | Forward-buy buffered shipments (`+19.3%` pre-promo vs. `-0.1%` normal week) |
+| `price_promo_history.csv` | 936 rows | `6 SKUs × 3 retailers × 52 wks` mechanic, depth, display, and feature history |
+| `competitor_prices_syndicated.csv` | 540 rows | Weekly syndicated competitor price index (`3 cats × 3 retailers × 60 wks`) |
+| `holiday_calendar.csv` | 60 weeks | 52 historical weeks + 8 planning weeks |
+| `retailer_agreements/` | 3 PDFs + JSON | `FreshMart`, `ValueStop`, `QuickPick` agreement PDFs + `contracts_extracted.json` |
+| `post_event_reviews/` | 4 slides + MD | `Q1_Post_Event_Review.pptx` + `planner_notes.md` queried live by Hybrid RAG |
+
+> **Prototype-vs-Production Grain Disclosure:** Production runs at **`SKU × store × week`** (`400 × 1,200 × 104 ≈ 49.9M` rows in Snowflake/Databricks), with close-substitute overlap checked *per store*. For fast local/cloud demo iteration, `prototype_data/` uses `6 SKUs × 6 stores × 52 wks` (`1,872` POS rows) while checking `R7` at *retailer-week* (strictly stronger than per store).
+
+| Contract Rule | `RET_A` FreshMart | `RET_B` ValueStop | `RET_C` QuickPick |
+|---|---:|---:|---:|
+| Demo Stores | 2 (`FM_01/02`) | 2 (`VS_01/02`) | 2 (`QP_01/02`) |
+| Quarterly Budget Cap (Cash Spend) | `$18,000` | `$16,000` | `$8,500` |
+| Max Active Promo Slots / Week | 2 | 2 | 2 |
+| Max Events / SKU / Quarter | 3 | 3 | 2 |
+| Min Non-Promo Cooldown Gap | 2 weeks | 2 weeks | 2 weeks |
+| Allowed Discount Depth Band | 10%–25% | 10%–30% | 10%–20% |
+| Min Retailer Gross Margin Floor | 22.0% | 18.0% | 25.0% |
+| Manufacturer Scan-Back Funding Share | 65% | 72% | 50% |
+| Fixed Display / Feature Fee | `$420 / $280` | `$360 / $240` | `$300 / $210` |
+| No Overlapping Close Substitutes | Yes | Yes | Yes |
 
 ## Appendix: Live Demo App, Prototype Output Values & UI Screenshots (`Streamlit Cloud`)
 
