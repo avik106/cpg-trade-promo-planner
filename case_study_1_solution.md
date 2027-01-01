@@ -66,13 +66,14 @@ $$\text{True ROI} = \frac{\text{Incremental Gross Profit} - \text{Total Promo Co
 status = "PASS" if not violations else "FAIL"
 return {"status": status, "violations": sorted(set(violations))}
 ```
+*Purpose for this case:* Gives planners and the agent loop a strict machine-readable gate plus the exact rule IDs broken, ensuring budgets and contracts are never guessed by an LLM.
 
 *Simple Rules Baseline:* Repeat last year’s promos where `true_roi > 0`, drop losing ones, and admit only events that pass every rule (`PASS`). ML must beat this benchmark.
 
 ### 2.3 Calendar Optimizer *(Not ML)*
 ML only *predicts* profit for each candidate `(SKU, week, mechanic)`. A Python **constraint optimizer** (`scipy` locally, `OR-Tools` in production) treats every possible event as a **yes/no (`1/0`) decision** and picks the valid combination with the **highest total net profit** while obeying `R1–R8` and at most one promo option per SKU-week:
 $$\max_{x \in \{0,1\}} \sum_{s,w,m} \text{NetGP}_{s,r,w,m} \cdot x_{s,r,w,m}$$
-It checks all budget, slot, cooldown, margin, and substitute rules at the same time so the returned plan is always valid.
+It checks all budget, slot, cooldown, margin, and substitute rules at the same time so the returned plan is always valid. *Purpose:* Unlike picking promos one-by-one greedily, a global optimizer evaluates trade-offs across the whole quarter to maximize net profit without breaking rules.
 
 ---
 
@@ -86,11 +87,12 @@ It checks all budget, slot, cooldown, margin, and substitute rules at the same t
 ```python
 roll4_np = nonpromo_units.groupby(["retailer_id", "sku_id"]).transform(lambda s: s.shift(1).rolling(4).mean())
 ```
+*Purpose:* `shift(1)` uses strictly past non-promo weeks so future promo spikes never leak backward into today’s baseline forecast.
 - **Watch confounding:** Promos often land on holiday weeks. Modeling normal + holiday sales *first* prevents wrongly crediting discounts for holiday spikes. Check true lift with **holdout stores** where possible.
 
 ### 3.2 Model 1 — Normal Baseline (`LightGBM`)
 - **Job:** Predict what a product would sell **without any promotion**.
-- **Training:** `LightGBM` trained on **non-promo weeks only** (`promo_flag == 0`, prod grain `SKU × store × week`).
+- **Training:** `LightGBM` trained on **non-promo weeks only** (`promo_flag == 0`, prod grain `SKU × store × week`). *Why `LightGBM`?* Fast gradient-boosted trees handle nonlinear holidays, seasonality, and SKU/store patterns well at scale, with built-in quantile mode for `[P10–P90]` risk intervals.
 - **Simple features:** last year’s same-week sales (`lag_52`), 4-week rolling normal average, week-of-year, holiday flag, regular price, and SKU/retailer IDs.
 - **Low–High interval (`P10–P90`):** Run `LightGBM` quantile mode (`alpha = 0.10` and `0.90`). *Practical calibration:* if the band captures fewer than 80% of holdout weeks, widen both edges slightly by a single safety margin learned on validation data.
 
@@ -107,11 +109,11 @@ $$\ln\!\left(\frac{Q}{\hat{Q}_{\text{base}}}\right) = \beta_0 + \beta_1 \ln(1 - 
 | Prev / Next week promo | `< 0` | Shoppers stock up (**pre-/post-promo dip**) |
 | Competitor price ratio | `> 0` | Rival discount pulls buyers away |
 
-- **Sparse SKUs (simple fix):** Fit with `Ridge` regularization (stops wild slopes on small data) and fall back to the **category average slope** when a SKU has fewer than ~5 historical promos. *(Future upgrade if needed: a **Bayesian hierarchical** model for cold-start SKUs.)*
+- **Sparse SKUs (simple fix):** Fit with `Ridge` regularization (stops wild slopes on small data) and fall back to the **category average slope** when a SKU has fewer than ~5 historical promos. *Why log-log `Ridge`?* Turns multiplicative promo lift into plain, inspectable elasticity slopes that you can review with the category team while shrinking noisy estimates. *(Future upgrade if needed: a **Bayesian hierarchical** model for cold-start SKUs.)*
 
 ### 3.4 How We Validate Both Models
 $$\text{WAPE} = \frac{\sum |y_i - \hat{y}_i|}{\sum |y_i|}$$
-- Report `WAPE` **separately** for promo weeks vs. normal weeks across rolling time folds (target: beat planner estimate by **15+ pts** on promo weeks).
+- Report `WAPE` **separately** for promo weeks vs. normal weeks across rolling time folds (target: beat planner estimate by **15+ pts** on promo weeks). *Why `WAPE`?* Weights errors by real unit volume, avoiding divide-by-zero spikes that distort `MAPE` on low-selling SKU-weeks.
 - Check `P10–P90` coverage (% of actuals inside the band), compare predicted vs. actual lift after promos, and confirm every elasticity sign makes business sense.
 
 ---
@@ -132,7 +134,8 @@ $$\text{WAPE} = \frac{\sum |y_i - \hat{y}_i|}{\sum |y_i|}$$
 ```python
 ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers)
 ```
-- **Safety & Fallback:** Treat PDFs/notes as **untrusted text** (no tool access; flag phrases like `ignore budget` / `override cap`). When offline or without an API key, the app uses clean local template fallbacks *(optional Hugging Face Router API via `.env`)*.
+*Purpose:* Anti-hallucination guardrail (`±0.6` allows normal rounding) ensuring every number shown to a manager traces directly back to a deterministic tool output.
+- **Safety & Fallback:** Treat PDFs/notes as **untrusted text** (no tool access; flag phrases like `ignore budget` / `override cap`). *Why HF Router API + fallback?* Uses open-weight LLMs via `.env` without heavy local GPU setup, while falling back cleanly to Python templates offline or if a check fails.
 
 ---
 
@@ -151,13 +154,14 @@ ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers
 | **Narrative Agent** | Writes short pitch from tool JSON only | **Read-only** + number check |
 | **Write-Back Tool** | Sends approved plan to TPM API | **Signed approval + idempotent** |
 
-- **Shared JSON State (not chat history):** Every agent reads and writes one structured state object holding the scenario ID, data snapshot hash, round counter, constraint verdict, citations, and approval status.
-- **Bounded 3-Round Repair Loop:** The Optimization Agent proposes a plan and the Constraint Agent validates it. If it fails, conflicts are adjusted and re-solved up to **3 times**; if it still fails after Round 3, the loop stops and hands the open violations to a human reviewer.
-- **Human-Signed, Retry-Safe Write-Back:** Nothing reaches the retailer’s TPM system unless the Category Manager explicitly signs off. Each approved plan carries a unique `idempotency_key` so retrying a timed-out request never creates duplicate promotions:
+- **Shared JSON State (not chat history):** Every agent reads and writes one structured object (scenario ID, data hash, round, verdict, citations, approval). *Purpose:* Prevents facts from drifting or getting paraphrased across retries.
+- **Bounded 3-Round Repair Loop:** The Optimization Agent proposes a plan and the Constraint Agent validates it. Conflicts are adjusted up to **3 times**; if still failing, it escalates open violations to a human. *Purpose:* Prevents infinite loops and runaway API/compute cost.
+- **Human-Signed, Retry-Safe Write-Back:** Nothing reaches the retailer’s TPM system without manager sign-off; each approved revision carries a unique `idempotency_key`:
 ```python
 assert state["approval"]["status"] == "SIGNED", "Blocked: needs manager approval"
 if key in store: return {"status": "ALREADY_WRITTEN"}
 ```
+*Purpose:* Enforces the approval gate in code and guarantees network retries never create duplicate retailer promotions.
 
 ---
 
