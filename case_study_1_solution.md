@@ -22,6 +22,18 @@
 7. **No learning loop:** Post-event actuals and planner overrides aren’t fed back into next quarter’s plan.
 8. **Trust & human control:** Planners need `[P10–P90]` ranges, clear reasons, `PASS / FAIL` checks, and final approval.
 
+> **Core Tension:** *Maximize incremental profit and volume lift — **without** giving away margin on baseline sales, triggering cannibalization/post-promo dips, or breaking strict retailer contract rules.* Chasing sales blindly loses money and violates contracts; staying overly safe leaves profitable combinations unused.
+
+**Brief Sub-Problems:**
+1. **Separating true lift from normal sales:** Don’t credit discounts for holidays or seasonality.
+2. **Consistent true ROI across retailers:** Account for different funding shares and fixed display/flyer fees.
+3. **Chain-reaction effects:** **Cannibalization** of sister SKUs, **post-promo pantry-loading dips**, and competitor discounts.
+4. **Choice overload at scale:** 400 SKUs × 3 retailers × 13 weeks × multiple depths/mechanics can’t be optimized by hand.
+5. **Hard contract compliance:** Prevent broken budgets, slot limits, cooldown gaps, depth caps, margin floors, and substitute overlap up front.
+6. **Scattered unstructured data:** Rules and lessons sit in PDFs, slide decks, and notes instead of tables.
+7. **No learning loop:** Post-event actuals and planner overrides aren’t fed back into next quarter’s plan.
+8. **Trust & human control:** Planners need `[P10–P90]` ranges, clear reasons, `PASS / FAIL` checks, and final approval.
+
 | Inputs (from Problem Statement) | Outputs (from Problem Statement) |
 |---|---|
 | Weekly POS sell-out by SKU and store | A calendar **per retailer** |
@@ -238,4 +250,4 @@ Live results and screenshots from the deployed Streamlit app ([https://cpg-trade
 1. **Tab 1 — Promo Calendar & Rules:** ![Promo Calendar & Rules](screenshots/ui_tab1_calendar.png)
 2. **Tab 2 — Multi-Agent Flow & Traceability:** ![Multi-Agent Flow](screenshots/ui_tab2_agents.png)
 
-*End-to-end workflow diagram shown clearly at full width at the bottom of Appendix A in the PDF.*
+*Full detailed vertical end-to-end workflow diagram (including ML internals and every AI agent step) is on **Appendix C (Page 7)** of the PDF.*
