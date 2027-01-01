@@ -1,0 +1,71 @@
+{
+  "RET_A": {
+    "retailer_name": "FreshMart",
+    "stores": [
+      "FM_01",
+      "FM_02"
+    ],
+    "store_mult": {
+      "FM_01": 1.15,
+      "FM_02": 0.9
+    },
+    "quarterly_budget_cap": 18000.0,
+    "max_slots_per_week": 2,
+    "max_events_per_sku_per_quarter": 3,
+    "min_gap_weeks": 2,
+    "allowed_depth_min": 0.1,
+    "allowed_depth_max": 0.25,
+    "min_retailer_margin_pct": 0.22,
+    "mfg_funding_share": 0.65,
+    "display_fee": 420.0,
+    "feature_fee": 280.0,
+    "no_substitute_overlap": true,
+    "clause_ref": "Clause 4.2 & Schedule B"
+  },
+  "RET_B": {
+    "retailer_name": "ValueStop",
+    "stores": [
+      "VS_01",
+      "VS_02"
+    ],
+    "store_mult": {
+      "VS_01": 1.1,
+      "VS_02": 0.85
+    },
+    "quarterly_budget_cap": 16000.0,
+    "max_slots_per_week": 2,
+    "max_events_per_sku_per_quarter": 3,
+    "min_gap_weeks": 2,
+    "allowed_depth_min": 0.1,
+    "allowed_depth_max": 0.3,
+    "min_retailer_margin_pct": 0.18,
+    "mfg_funding_share": 0.72,
+    "display_fee": 360.0,
+    "feature_fee": 240.0,
+    "no_substitute_overlap": true,
+    "clause_ref": "Section 3.1 (Promo Terms)"
+  },
+  "RET_C": {
+    "retailer_name": "QuickPick",
+    "stores": [
+      "QP_01",
+      "QP_02"
+    ],
+    "store_mult": {
+      "QP_01": 0.8,
+      "QP_02": 0.65
+    },
+    "quarterly_budget_cap": 8500.0,
+    "max_slots_per_week": 2,
+    "max_events_per_sku_per_quarter": 2,
+    "min_gap_weeks": 2,
+    "allowed_depth_min": 0.1,
+    "allowed_depth_max": 0.2,
+    "min_retailer_margin_pct": 0.25,
+    "mfg_funding_share": 0.5,
+    "display_fee": 300.0,
+    "feature_fee": 210.0,
+    "no_substitute_overlap": true,
+    "clause_ref": "Exhibit A (Margin Floor)"
+  }
+}

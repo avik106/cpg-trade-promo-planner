@@ -1,0 +1,29 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Runtime app logs & write-back state
+prototype_data/tpm_writeback_store.json
+prototype_data/long_term_memory.jsonl
+
+# Generated batch outputs & screenshots (not needed in repo)
+data/
+screenshots/
+capture_ui_screenshots.py
+
+# Drafts, guides, intermediate HTML, and export utilities
+*.html
+export_*.py
+case_study_1_interview_guide.*
+case_study_1_simple_report.*
+Case_Study_1_Simple_Interview_Report.pdf
+case_study_1_solution.pdf
+case_study_1_solution_updated.pdf
+Multi-agent system case studies GenAI and agentic AI.pdf
