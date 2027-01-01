@@ -1,5 +1,7 @@
 # CPG Trade Promotion Planning — Case Study 1
 
+**Live Demo:** https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/
+
 End-to-end solution and Streamlit prototype for **Case Study 1: CPG Trade Promotion Planning** (`Deterministic ROI + Rules + HiGHS MILP`, `LightGBM + Log-Log Ridge ML`, `Text-Only GenAI + RAG`, and `Orchestrator-Worker Agentic AI`).
 
 ## Repository Contents

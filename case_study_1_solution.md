@@ -1,6 +1,6 @@
 # Case Study 1: CPG Trade Promotion Planning — Practical Solution Spec
 
-> **Links:** **[GitHub Repo — github.com/avik106/cpg-trade-promo-planner](https://github.com/avik106/cpg-trade-promo-planner)** *(private)* · **[Local Demo App — http://localhost:8501](http://localhost:8501)** (`streamlit run app.py`)  
+> **Links:** **[GitHub Repo — github.com/avik106/cpg-trade-promo-planner](https://github.com/avik106/cpg-trade-promo-planner)** *(private)* · **[Live Demo — Streamlit Cloud](https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/)**  
 > **Source Case Study:** [Multi-agent system case studies GenAI and agentic AI.pdf](file:///c:/Users/madhu/Desktop/c5i/Multi-agent%20system%20case%20studies%20GenAI%20and%20agentic%20AI.pdf)  
 > **Approach:** Deliberately **simple, explainable models and plain-English logic** — add complexity only when a simpler layer falls short. No unverified dummy numbers are claimed as results.
 
@@ -190,9 +190,9 @@ if key in store: return {"status": "ALREADY_WRITTEN"}
   1. *Same SKU picked every week?* Cap promos per SKU per quarter and limit category concentration.
   2. *Solver timeout or LLM outage?* Return the best valid plan found so far (or skip LLM text and show plain tables).
 
-## Appendix: Live Prototype UI Demo Screenshots (`http://localhost:8501`)
+## Appendix: Live Prototype UI Demo Screenshots (`Streamlit Cloud`)
 
-Live screenshots captured from the updated Streamlit app ([app.py](file:///c:/Users/madhu/Desktop/c5i/app.py)) running on sample fixture data (`prototype_data/`) for workflow demonstration only; also supports uploading real CSV/JSON/PPTX/MD data.
+Live screenshots captured from the deployed Streamlit app ([https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/](https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/)) running on sample fixture data (`prototype_data/`) for workflow demonstration only; also supports uploading real CSV/JSON/PPTX/MD data.
 
 1. **Tab 1 — Promo Calendar & Rules:** ![Promo Calendar & Rules](screenshots/ui_tab1_calendar.png)
 2. **Tab 2 — Multi-Agent Flow & Traceability:** ![Multi-Agent Flow](screenshots/ui_tab2_agents.png)
