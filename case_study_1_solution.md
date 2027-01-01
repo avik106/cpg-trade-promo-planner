@@ -1,14 +1,14 @@
 # Case Study 1: CPG Trade Promotion Planning — Practical Solution Spec
 
+> **Links:** **[GitHub Repo — github.com/avik106/cpg-trade-promo-planner](https://github.com/avik106/cpg-trade-promo-planner)** *(private)* · **[Local Demo App — http://localhost:8501](http://localhost:8501)** (`streamlit run app.py`)  
 > **Source Case Study:** [Multi-agent system case studies GenAI and agentic AI.pdf](file:///c:/Users/madhu/Desktop/c5i/Multi-agent%20system%20case%20studies%20GenAI%20and%20agentic%20AI.pdf)  
-> **GitHub Repo:** [https://github.com/avik106/cpg-trade-promo-planner](https://github.com/avik106/cpg-trade-promo-planner) *(private)* · **Local Demo App:** [http://localhost:8501](http://localhost:8501) (`streamlit run app.py`)  
-> **Approach:** Deliberately **simple, explainable models and code** — add complexity only when a simpler layer falls short. No unverified dummy numbers are claimed as results.
+> **Approach:** Deliberately **simple, explainable models and plain-English logic** — add complexity only when a simpler layer falls short. No unverified dummy numbers are claimed as results.
 
 ---
 
 ## 1. Problem Statement (Inputs, Outputs & Layer Mapping)
 
-**Decision & Owner:** A snacks company (**400 SKUs × 3 retail chains / ~1,200 stores**, spending **~20% of revenue** on trade promos) currently builds quarterly promo calendars in spreadsheets in **3–4 weeks**, breaking retailer rules and ignoring side effects. Goal: pick next quarter’s promos per retailer to maximize net incremental profit with **zero broken rules**. **Planners** explore scenarios; a **Category Manager** approves before anything goes to the retailer.
+**Decision & Owner:** A snacks company (**400 SKUs × 3 retail chains / ~1,200 stores**, spending **~20% of revenue** on trade promos) builds quarterly promo calendars in spreadsheets in **3–4 weeks**, breaking retailer rules and ignoring side effects. Goal: pick next quarter’s promos per retailer to maximize net incremental profit with **zero broken rules**. **Planners** explore scenarios; a **Category Manager** approves before anything goes to the retailer.
 
 | Inputs (from Problem Statement) | Outputs (from Problem Statement) |
 |---|---|
@@ -51,35 +51,18 @@ $$\text{True ROI} = \frac{\text{Incremental Gross Profit} - \text{Total Promo Co
 ### 2.2 Hard Contract Rules (`R1–R8`, Pure Python)
 `R1` Stay under retailer budget cap · `R2` Max active promos per week · `R3` Max promos per SKU per quarter · `R4` Minimum cooldown weeks between promos on the same SKU · `R5` Allowed discount range · `R6` Retailer minimum margin floor · `R7` No overlapping promos on close substitutes (same store in prod) · `R8` Never sell below unit cost.
 
+**How the rule checker works:** A plain Python validator checks the candidate calendar against all eight retailer contract rules (`R1–R8`) one by one. Whenever any rule is breached (for example, spend exceeds budget or two sister products run together), it records that exact rule ID and blocks the plan until fixed:
 ```python
-def check_constraints(plan_df, c):
-    v = []
-    if plan_df["cash_spend"].sum() > c["budget_cap"]: v.append("R1_BUDGET_CAP")
-    if (plan_df.groupby("week").size() > c["max_slots_wk"]).any(): v.append("R2_WEEKLY_SLOT_LIMIT")
-    if (plan_df.groupby("sku_id").size() > c["max_events_sku"]).any(): v.append("R3_MAX_EVENTS_PER_SKU_QTR")
-    for _, g in plan_df.sort_values("week").groupby("sku_id"):
-        if (g["week"].diff().dropna() <= c["min_gap_wks"]).any(): v.append("R4_MIN_COOLDOWN_GAP")
-    if ((plan_df["depth"] < c["d_min"]) | (plan_df["depth"] > c["d_max"])).any(): v.append("R5_DEPTH_BAND")
-    if (plan_df["retailer_margin_pct"] < c["margin_floor"]).any(): v.append("R6_MARGIN_FLOOR")
-    if has_substitute_overlap(plan_df): v.append("R7_NO_SUBSTITUTE_OVERLAP")
-    if ((plan_df["unit_gp"] - plan_df["mfg_fund_per_unit"]) <= 0).any(): v.append("R8_NO_NEG_MARGIN")
-    return {"status": "PASS" if not v else "FAIL", "violations": sorted(set(v))}
+status = "PASS" if not violations else "FAIL"
+return {"status": status, "violations": sorted(set(violations))}
 ```
 
-*Simple Rules Baseline:* Repeat last year’s promos where `true_roi > 0`, drop losing ones, and keep only events that pass `check_constraints()`. ML must beat this benchmark.
+*Simple Rules Baseline:* Repeat last year’s promos where `true_roi > 0`, drop losing ones, and admit only events that pass every rule (`PASS`). ML must beat this benchmark.
 
 ### 2.3 Calendar Optimizer (`MILP` — Not ML)
-ML only *predicts* profit for each candidate `(SKU, week, mechanic)`. A binary solver (`scipy.optimize.milp` / HiGHS, or OR-Tools in prod) turns those predictions into the best valid calendar:
+ML only *predicts* profit for each candidate `(SKU, week, mechanic)`. A mixed-integer solver (`scipy.optimize.milp` / HiGHS, or OR-Tools in production) turns every possible event into a **yes/no (`1/0`) decision** and selects the valid combination with the **highest total net profit** while obeying `R1–R8` and at most one promo option per SKU-week:
 $$\max_{x \in \{0,1\}} \sum_{s,w,m} \text{NetGP}_{s,r,w,m} \cdot x_{s,r,w,m}$$
-subject to `R1–R8` and at most one promo option per SKU-week.
-
-```python
-from scipy.optimize import milp, LinearConstraint, Bounds
-# Minimize -NetGP with binary x in {0, 1}; lb_pin[i]=1 locks an override during repair
-res = milp(c=-cands["net_gp"].to_numpy(), integrality=np.ones(len(cands)),
-           bounds=Bounds(lb=lb_pin, ub=np.ones(len(cands))),
-           constraints=LinearConstraint(A_rules, lb=-np.inf, ub=b_caps))
-```
+In code, SciPy minimizes `-NetGP` (same as maximizing profit) with `integrality=1` to force binary `0/1` choices and linear constraints representing every contract limit.
 
 ---
 
@@ -89,22 +72,16 @@ res = milp(c=-cands["net_gp"].to_numpy(), integrality=np.ones(len(cands)),
 
 ### 3.1 Data Check & Leakage Control
 - **Use POS sell-out, not shipments:** Shipments spike before promos when retailers stock up early; compare pre-promo shipments vs. POS first to confirm.
-- **Time-based splits only:** Always train on past weeks and test on future weeks (never random K-fold). Lags and rolling averages use strictly past values (`shift(1)`).
-- **Watch confounding:** Promos often land on holiday weeks. Modeling normal + holiday sales *first* prevents wrongly crediting discounts for holiday spikes. Check true lift with **holdout stores** where possible.
-
+- **Time-based splits only:** Always train on past weeks and test on future weeks (never random K-fold). Every lag and rolling average uses **strictly past non-promo weeks** so future promo spikes never leak backward into today’s prediction:
 ```python
-df = df.sort_values(["retailer_id", "sku_id", "week"])
-df["lag_52"] = df.groupby(["retailer_id", "sku_id"])["pos_units"].shift(52)
-np_sales = df["pos_units"].where(df["promo_flag"] == 0)
-df["roll4_np"] = np_sales.groupby([df["retailer_id"], df["sku_id"]]).transform(
-    lambda s: s.shift(1).rolling(4, min_periods=1).mean()
-)
+roll4_np = nonpromo_units.groupby(["retailer_id", "sku_id"]).transform(lambda s: s.shift(1).rolling(4).mean())
 ```
+- **Watch confounding:** Promos often land on holiday weeks. Modeling normal + holiday sales *first* prevents wrongly crediting discounts for holiday spikes. Check true lift with **holdout stores** where possible.
 
 ### 3.2 Model 1 — Normal Baseline (`LightGBM`)
 - **Job:** Predict what a product would sell **without any promotion**.
 - **Training:** `LightGBM` trained on **non-promo weeks only** (`promo_flag == 0`, prod grain `SKU × store × week`).
-- **Simple features:** `lag_52`, 4-week rolling normal average, week-of-year, `is_holiday`, regular price, SKU & retailer IDs.
+- **Simple features:** last year’s same-week sales (`lag_52`), 4-week rolling normal average, week-of-year, holiday flag, regular price, and SKU/retailer IDs.
 - **Low–High interval (`P10–P90`):** Run `LightGBM` quantile mode (`alpha = 0.10` and `0.90`). *Practical calibration:* if the band captures fewer than 80% of holdout weeks, widen both edges slightly by a single safety margin learned on validation data.
 
 ### 3.3 Model 2 — Promo Uplift (`Log-Log Ridge Regression`)
@@ -136,25 +113,18 @@ $$\text{WAPE} = \frac{\sum |y_i - \hat{y}_i|}{\sum |y_i|}$$
 
 | Task | Simple Approach | Evaluation |
 |---|---|---|
-| **Contract PDF → JSON** | Small LLM extracts fields into fixed schema; human verifies once | Field F1 on **50 labeled contracts** |
+| **Contract PDF → JSON** | Small LLM extracts fields (budget, weekly slot limit, max events/SKU, gap weeks, depth range, margin floor, funding share) into fixed JSON; human verifies once | Field F1 on **50 labeled contracts** |
 | **Past event RAG** | Keyword + embedding search over slides/notes with doc citations | Recall@k & citation accuracy |
 | **English → Scenario JSON** | Parse request into validated JSON (reject ambiguous asks) | Exact-match on **100 written intents** |
 | **Short rationale** | Draft 1–2 lines using **only** numbers from tool JSON | 100% numeric traceability |
 
-```json
-// Extracted Contract JSON (verified once by human)
-{ "retailer_id": "RET_ID", "budget_cap": 0.0, "max_slots_wk": 0, "max_events_sku": 0,
-  "min_gap_wks": 0, "d_min": 0.0, "d_max": 0.0, "margin_floor": 0.0, "funding_share": 0.0 }
-```
-
+- **How we prevent made-up numbers:** After the LLM writes a short summary, a small Python check extracts every number from the sentence and verifies it matches a real number from our tool output (within rounding tolerance). If even one number cannot be matched, the text is rejected and replaced with a plain Python template:
 ```python
-# Simple anti-hallucination check: reject LLM text if it invents any number
-def verify_numbers_traced(text: str, tool_nums: set[float], tol: float = 0.6) -> bool:
-    found = [float(x.replace(",", "")) for x in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", text)]
-    return all(any(abs(n - t) <= tol for t in tool_nums) for n in found)
+ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers)
 ```
+- **Safety & Fallback:** Treat PDFs/notes as **untrusted text** (no tool access; flag phrases like `ignore budget` / `override cap`). When offline or without an API key, the app uses clean local template fallbacks *(optional Hugging Face Router API via `.env`)*.
 
-- **Safety & Fallback:** Treat PDFs/notes as **untrusted text** (no tool access; flag `ignore budget` / `override cap`). If the LLM fails `verify_numbers_traced()` or is offline, fall back to a plain template *(optional HF API via `.env`)*.
+---
 
 ## 5. Agentic AI Section (Orchestration, Retry Loop & Human Gate)
 
@@ -184,26 +154,19 @@ flowchart TD
 | **Forecast Agent** | Calls baseline + uplift models | **Read-only** |
 | **Insights Agent** | Finds past review risks with citations (RAG) | **Read-only** |
 | **Optimization Agent** | Solves `MILP`; re-runs pinned scenarios | **Read-only** |
-| **Constraint Agent** | Runs `check_constraints()` (`R1–R8`) | **Read-only, VETO power** |
+| **Constraint Agent** | Runs rule engine (`R1–R8`) | **Read-only, VETO power** |
 | **Narrative Agent** | Writes short pitch from tool JSON only | **Read-only** + number check |
 | **Write-Back Tool** | Sends approved plan to TPM API | **Signed approval + idempotent** |
 
+- **Shared JSON State (not chat history):** Every agent reads and writes one structured state object holding the scenario ID, data snapshot hash, round counter, constraint verdict, citations, and approval status.
+- **Bounded 3-Round Repair Loop:** The Optimization Agent proposes a plan and the Constraint Agent validates it. If it fails, conflicts are adjusted and re-solved up to **3 times**; if it still fails after Round 3, the loop stops and hands the open violations to a human reviewer.
+- **Human-Signed, Retry-Safe Write-Back:** Nothing reaches the retailer’s TPM system unless the Category Manager explicitly signs off. Each approved plan carries a unique `idempotency_key` so retrying a timed-out request never creates duplicate promotions:
 ```python
-# State lives in a shared JSON dict (NOT chat history). Loop capped at 3 rounds.
-for r in range(1, 4):
-    plan = solve_milp(cands, contract, pinned=state["pinned"])
-    audit = check_constraints(plan, contract)
-    if audit["status"] == "PASS": break
-    state = relax_conflicts(state, audit["violations"], r)
-
-# Human-signed, retry-safe write-back (duplicate calls do nothing)
-def write_back_to_tpm(state, store):
-    assert state["approval"]["status"] == "SIGNED", "Blocked: needs manager approval"
-    k = state["approval"]["idempotency_key"]
-    if k in store: return {"status": "ALREADY_WRITTEN"}
-    store[k] = {"hash": sha256(state["events"]), "by": state["approval"]["signed_by"]}
-    return {"status": "WRITTEN"}
+assert state["approval"]["status"] == "SIGNED", "Blocked: needs manager approval"
+if key in store: return {"status": "ALREADY_WRITTEN"}
 ```
+
+---
 
 ## 6. Deployment Section (Practical Rollout Plan)
 
