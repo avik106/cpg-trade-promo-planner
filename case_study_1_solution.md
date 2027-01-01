@@ -13,15 +13,14 @@
 > **Core Tension:** *Maximize incremental profit and volume lift — **without** giving away margin on baseline sales, triggering cannibalization/post-promo dips, or breaking strict retailer contract rules.* Chasing sales blindly loses money and violates contracts; staying overly safe leaves profitable combinations unused.
 
 **Brief Sub-Problems:**
-1. **True lift vs. normal sales:** Separate real discount impact from seasonality and holidays.
-2. **Consistent true ROI:** Account for funding shares, fixed display/flyer fees, cannibalization, and post-promo dips.
-3. **Hard contract compliance:** Guarantee zero breaches of budgets, slots, cooldowns, depth caps, margin floors, and substitute overlap.
-4. **Messy unstructured inputs:** Pull contract rules from PDFs and lessons from past slides/notes.
-5. **Scale & trust:** Pick valid combos across 400 SKUs × 3 chains fast, with `[P10–P90]` ranges, clear reasons, and human sign-off.
-6. **Learning loop:** Feed post-event actuals and planner overrides back into next quarter’s plan.
-
-### End-to-End Full Workflow
-*7 Raw Inputs → Extraction / Checks → Simple ML Forecast → Optimizer + Hard Rules (max 3x) → 5 Outputs → Category Manager Approval → TPM Write-Back & Monthly Feedback Loop.*
+1. **Separating true lift from normal sales:** Don’t credit discounts for holidays or seasonality.
+2. **Consistent true ROI across retailers:** Account for different funding shares and fixed display/flyer fees.
+3. **Chain-reaction effects:** **Cannibalization** of sister SKUs, **post-promo pantry-loading dips**, and competitor discounts.
+4. **Choice overload at scale:** 400 SKUs × 3 retailers × 13 weeks × multiple depths/mechanics can’t be optimized by hand.
+5. **Hard contract compliance:** Prevent broken budgets, slot limits, cooldown gaps, depth caps, margin floors, and substitute overlap up front.
+6. **Scattered unstructured data:** Rules and lessons sit in PDFs, slide decks, and notes instead of tables.
+7. **No learning loop:** Post-event actuals and planner overrides aren’t fed back into next quarter’s plan.
+8. **Trust & human control:** Planners need `[P10–P90]` ranges, clear reasons, `PASS / FAIL` checks, and final approval.
 
 | Inputs (from Problem Statement) | Outputs (from Problem Statement) |
 |---|---|
@@ -238,3 +237,5 @@ Live results and screenshots from the deployed Streamlit app ([https://cpg-trade
 
 1. **Tab 1 — Promo Calendar & Rules:** ![Promo Calendar & Rules](screenshots/ui_tab1_calendar.png)
 2. **Tab 2 — Multi-Agent Flow & Traceability:** ![Multi-Agent Flow](screenshots/ui_tab2_agents.png)
+
+*End-to-end workflow diagram shown clearly at full width at the bottom of Appendix A in the PDF.*
