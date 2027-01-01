@@ -6,9 +6,22 @@
 
 ---
 
-## 1. Problem Statement (Inputs, Outputs & Layer Mapping)
+## 1. Problem Statement, Core Tension & Sub-Problems
 
-**Decision & Owner:** A snacks company (**400 SKUs × 3 retail chains / ~1,200 stores**, spending **~20% of revenue** on trade promos) builds quarterly promo calendars in spreadsheets in **3–4 weeks**, breaking retailer rules and ignoring side effects. Goal: pick next quarter’s promos per retailer to maximize net incremental profit with **zero broken rules**. **Planners** explore scenarios; a **Category Manager** approves before anything goes to the retailer.
+**Problem:** A snacks company (**400 SKUs × 3 retail chains / ~1,200 stores**, **~20% of revenue** on trade promos) builds quarterly calendars manually in spreadsheets (**3–4 weeks**), ignores side effects, and breaks retailer rules late. Goal: pick next quarter’s promos per retailer to maximize net incremental profit with **zero broken rules**. **Planners** build scenarios; a **Category Manager** approves before anything reaches the retailer.
+
+> **Core Tension:** *Maximize incremental profit and volume lift — **without** giving away margin on baseline sales, triggering cannibalization/post-promo dips, or breaking strict retailer contract rules.* Chasing sales blindly loses money and violates contracts; staying overly safe leaves profitable combinations unused.
+
+**Brief Sub-Problems:**
+1. **True lift vs. normal sales:** Separate real discount impact from seasonality and holidays.
+2. **Consistent true ROI:** Account for funding shares, fixed display/flyer fees, cannibalization, and post-promo dips.
+3. **Hard contract compliance:** Guarantee zero breaches of budgets, slots, cooldowns, depth caps, margin floors, and substitute overlap.
+4. **Messy unstructured inputs:** Pull contract rules from PDFs and lessons from past slides/notes.
+5. **Scale & trust:** Pick valid combos across 400 SKUs × 3 chains fast, with `[P10–P90]` ranges, clear reasons, and human sign-off.
+6. **Learning loop:** Feed post-event actuals and planner overrides back into next quarter’s plan.
+
+### End-to-End Full Workflow
+*7 Raw Inputs → Extraction / Checks → Simple ML Forecast → Optimizer + Hard Rules (max 3x) → 5 Outputs → Category Manager Approval → TPM Write-Back & Monthly Feedback Loop.*
 
 | Inputs (from Problem Statement) | Outputs (from Problem Statement) |
 |---|---|
