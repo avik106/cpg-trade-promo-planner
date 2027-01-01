@@ -700,10 +700,15 @@ def main():
             target_max_viol = st.number_input("Max Violations", 0, 50, 0, 1)
 
         env_hf_token = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN") or "").strip()
+        if not env_hf_token:
+            try:
+                env_hf_token = str(st.secrets.get("HF_TOKEN") or st.secrets.get("HUGGINGFACEHUB_API_TOKEN") or "").strip()
+            except Exception:
+                env_hf_token = ""
         with st.expander("Hugging Face LLM (Optional)", expanded=bool(env_hf_token)):
             use_hf = st.checkbox("Use HF Router API", value=bool(env_hf_token))
             if env_hf_token:
-                st.caption("Token loaded from `.env` (`HUGGINGFACEHUB_API_TOKEN` / `HF_TOKEN`).")
+                st.caption("Token loaded from environment / secrets (`HUGGINGFACEHUB_API_TOKEN` / `HF_TOKEN`).")
             hf_token_in = st.text_input("Override HF Token (optional)", type="password", placeholder="Leave blank to use .env")
             hf_model_in = st.selectbox("Model", ["Qwen/Qwen2.5-7B-Instruct", "meta-llama/Llama-3.1-8B-Instruct", "mistralai/Mistral-7B-Instruct-v0.3"])
             active_hf_token = (hf_token_in.strip() or env_hf_token or None) if use_hf else None
