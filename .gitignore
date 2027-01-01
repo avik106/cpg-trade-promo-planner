@@ -13,10 +13,11 @@ venv/
 prototype_data/tpm_writeback_store.json
 prototype_data/long_term_memory.jsonl
 
-# Generated batch outputs & screenshots (not needed in repo)
+# Generated batch outputs, generator & screenshots (not needed in repo)
 data/
 screenshots/
 capture_ui_screenshots.py
+generate_prototype_data.py
 
 # Drafts, guides, intermediate HTML, and export utilities
 *.html
@@ -27,3 +28,4 @@ Case_Study_1_Simple_Interview_Report.pdf
 case_study_1_solution.pdf
 case_study_1_solution_updated.pdf
 Multi-agent system case studies GenAI and agentic AI.pdf
+
