@@ -190,10 +190,28 @@ if key in store: return {"status": "ALREADY_WRITTEN"}
   1. *Same SKU picked every week?* Cap promos per SKU per quarter and limit category concentration.
   2. *Solver timeout or LLM outage?* Return the best valid plan found so far (or skip LLM text and show plain tables).
 
-## Appendix: Live Demo App, Results & UI Screenshots (`Streamlit Cloud`)
+## Appendix: Live Demo App, Prototype Output Values & UI Screenshots (`Streamlit Cloud`)
 
-Live results and screenshots from the deployed Streamlit app ([https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/](https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/)) running on sample fixture data (`prototype_data/`) for workflow demonstration only; every `PASS / FAIL` verdict is verified by Python against all 6 case-study rules (`R1–R8`).
+Live results and screenshots from the deployed Streamlit app ([https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/](https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/)) running on sample fixture data (`prototype_data/`) for workflow demonstration only; every `PASS / FAIL` verdict is checked in Python against all case-study rules (`R1–R8`).
 
+### Per-Retailer Calendar Output (Optimized Plan)
+| Retailer | Budget Cap | Events | Cash Spend | Budget Used | Net Incr. GP | True ROI | Check |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `RET_A` FreshMart | `$18,000` | 14 | `$8,298` | 46.1% | `+$2,783` | +25.6% | **PASS (0)** |
+| `RET_B` ValueStop | `$16,000` | 14 | `$9,889` | 61.8% | `+$1,859` | +14.8% | **PASS (0)** |
+| `RET_C` QuickPick | `$8,500` | 10 | `$2,382` | 28.0% | `+$1,957` | +57.7% | **PASS (0)** |
+| **Total Portfolio** | **`$42,500`** | **38** | **`$20,569`** | **48.4%** | **`+$6,599`** | **+24.6%** | **PASS (0)** |
+
+### Sample Event Outputs (Top Event per Retailer — All 5 Case-Study Outputs)
+| Retailer / Week | SKU / Option | Forecast `[P10–P90]` | True ROI | Short Rationale | Check |
+|---|---|---|---:|---|---|
+| `RET_A` · Wk 59 (`2027-02-15`) | `SKU_02` Spicy Masala · `TPR_25` | `1,271 [1,167–1,325]` | +33.9% | 25% TPR → +190% lift, 28.3% margin, +34% ROI; no overlap w/ `SKU_01`. | **PASS** |
+| `RET_B` · Wk 60 (`2027-02-22`) | `SKU_01` Classic Salted · `TPR_30` | `1,566 [1,445–1,616]` | +16.6% | 30% TPR → +257% lift, 30.9% margin, +17% ROI; no overlap w/ `SKU_02`. | **PASS** |
+| `RET_C` · Wk 60 (`2027-02-22`) | `SKU_01` Classic Salted · `TPR_20` | `921 [894–992]` | +68.8% | 20% TPR → +121% lift, 25.0% margin, +69% ROI; no overlap w/ `SKU_02`. | **PASS** |
+
+*Model validation outputs (`prototype_data/`, holdout after Wk 39):* Promo WAPE **`7.5%`** vs. Naive **`60.6%`** (**`+53.1 pts`**) · Non-promo WAPE **`7.4%`** vs. **`9.4%`** · Uplift **`r = 0.952`**, slope **`1.046`**, bias **`-7.3 pts`** · Pre-promo shipments **`+19.3%`** vs. normal **`-0.1%`** · `P10–P90` coverage **`54.4%`** *(narrow on 52-wk demo; widen with validation margin on real data)*.
+
+### Verified Scenario Decisions (`Case | Result`)
 | Case (Verified Live Demo Scenarios) | Result |
 |---|---|
 | Legacy last-year plan (as-is, 15 events, `-$757` GP) | **FAIL (6 rule breaks: R2, R4, R5, R6, R7)** |
