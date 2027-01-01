@@ -1,7 +1,7 @@
 # Case Study 1: CPG Trade Promotion Planning — Practical Solution Spec
 
 > **Links:** **[GitHub Repo — github.com/avik106/cpg-trade-promo-planner](https://github.com/avik106/cpg-trade-promo-planner)** *(private)* · **[Live Demo — Streamlit Cloud](https://cpg-trade-promo-planner-amsucwtvqupknsmjs4vpxb.streamlit.app/)**  
-> **Source Case Study:** [Multi-agent system case studies GenAI and agentic AI.pdf](file:///c:/Users/madhu/Desktop/c5i/Multi-agent%20system%20case%20studies%20GenAI%20and%20agentic%20AI.pdf)  
+> **Source Case Study:** *Multi-agent system case studies: GenAI and agentic AI* (Case Study 1)  
 > **Approach:** Deliberately **simple, explainable models and plain-English logic** — add complexity only when a simpler layer falls short. No unverified dummy numbers are claimed as results.
 
 ---
@@ -169,7 +169,7 @@ if key in store: return {"status": "ALREADY_WRITTEN"}
 |---|---|---|
 | **Data** | Local CSV / JSON / PDF / PPTX | Lakehouse (**Snowflake / Databricks**), feature store, weekly refresh |
 | **Models** | `LightGBM` + `Ridge` log-log | **MLflow** registry; weekly batch baseline + scenario uplift API |
-| **Agent runtime** | [agents_mini.py](file:///c:/Users/madhu/Desktop/c5i/agents_mini.py) + Streamlit ([app.py](file:///c:/Users/madhu/Desktop/c5i/app.py)) | Containerized workflow (e.g., **LangGraph** on K8s) + tool APIs (**MCP**) |
+| **Agent runtime** | [`agents_mini.py`](agents_mini.py) + Streamlit ([`app.py`](app.py)) | Containerized workflow (e.g., **LangGraph** on K8s) + tool APIs (**MCP**) |
 | **Solver / Rules** | Python optimizer (`scipy`) + rule check | **OR-Tools / Pyomo** optimizer service + rule microservice |
 | **LLMs & RAG** | `.env` HF API (local fallback) + text search | Gateway (routing, caching, limits): small model (extract), larger (chat/summary) |
 | **Security** | Local JSON log + SHA-256 sign | **SSO**, **RBAC per retailer**, secrets vault, full tool-call audit log |
