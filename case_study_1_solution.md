@@ -1,7 +1,7 @@
 # Case Study 1: CPG Trade Promotion Planning — Practical Solution Spec
 
 > **Source Case Study:** [Multi-agent system case studies GenAI and agentic AI.pdf](file:///c:/Users/madhu/Desktop/c5i/Multi-agent%20system%20case%20studies%20GenAI%20and%20agentic%20AI.pdf)  
-> **Code:** [simulate_case_study_1.py](file:///c:/Users/madhu/Desktop/c5i/simulate_case_study_1.py) · [agents_mini.py](file:///c:/Users/madhu/Desktop/c5i/agents_mini.py) · [app.py](file:///c:/Users/madhu/Desktop/c5i/app.py)  
+> **GitHub Repo:** [https://github.com/avik106/cpg-trade-promo-planner](https://github.com/avik106/cpg-trade-promo-planner) *(private)* · **Local Demo App:** [http://localhost:8501](http://localhost:8501) (`streamlit run app.py`)  
 > **Approach:** Deliberately **simple, explainable models and code** — add complexity only when a simpler layer falls short. No unverified dummy numbers are claimed as results.
 
 ---
@@ -226,3 +226,10 @@ def write_back_to_tpm(state, store):
 - **Two easy fixes for common real-world bugs:**
   1. *Same SKU picked every week?* Cap promos per SKU per quarter and limit category concentration.
   2. *Solver timeout or LLM outage?* Return the best valid plan found so far (or skip LLM text and show plain tables).
+
+## Appendix: Live Prototype UI Demo Screenshots (`http://localhost:8501`)
+
+Live screenshots captured from the updated Streamlit app ([app.py](file:///c:/Users/madhu/Desktop/c5i/app.py)) running on sample fixture data (`prototype_data/`) for workflow demonstration only; also supports uploading real CSV/JSON/PPTX/MD data.
+
+1. **Tab 1 — Promo Calendar & Rules:** ![Promo Calendar & Rules](screenshots/ui_tab1_calendar.png)
+2. **Tab 2 — Multi-Agent Flow & Traceability:** ![Multi-Agent Flow](screenshots/ui_tab2_agents.png)
