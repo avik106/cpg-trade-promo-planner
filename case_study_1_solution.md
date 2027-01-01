@@ -30,7 +30,18 @@
 | Retailer agreements as PDFs | |
 | Post-event reviews as slides and notes | |
 
-**Target KPIs:** Promo WAPE beats planner estimate by **15+ pts** · positive incremental GP at equal spend · **0** constraint violations · cycle time **< 1 week** · **70%+** planner acceptance (shadow KPI).
+**Core Decision, Owner & Stakes:**
+- **Core decision:** For next quarter, which promotions to run, on which products, at which retail chain, in which week, at what discount depth, and with which display/feature mechanic.
+- **Owners & approval gate:** **Planners** build and refine the calendar; a **Category Manager** must approve it before *anything* reaches the retailer.
+- **Cost of being wrong:** Wasted trade spend, margin erosion, violated retailer agreements (slot limits, margin floors), penalties/rework, and damaged retailer trust.
+
+| Metric | Case Study Target |
+|---|---|
+| Forecast WAPE on promo weeks | Beats current planner estimate by **15+ points** |
+| Incremental gross profit vs. last year’s plan | **Positive** at equal spend |
+| Planner acceptance of recommended events | **70% or more** |
+| Planning cycle time | **Under 1 week** |
+| Constraint violations in approved plans | **Zero** |
 
 ### Which Layer Owns Which Requirement?
 | Layer | Inputs Used | Outputs Produced |
@@ -131,10 +142,20 @@ $$\text{WAPE} = \frac{\sum |y_i - \hat{y}_i|}{\sum |y_i|}$$
 | **Short rationale** | Draft 1–2 lines using **only** numbers from tool JSON | 100% numeric traceability |
 
 - **How we prevent made-up numbers:** After the LLM writes a short summary, a small Python check extracts every number from the sentence and verifies it matches a real number from our tool output (within rounding tolerance). If even one number cannot be matched, the text is rejected and replaced with a plain Python template:
+### 4.2 Live Mini-RAG Retrieval Demo (`Q1_Post_Event_Review.pptx`, Hybrid TF-IDF)
+| Planner Question | Top Cited Doc (Sim.) | Grounded Excerpt Returned |
+|---|---|---|
+| *"Should we run 25% off display on Roasted Almonds at FreshMart?"* | `PPTX_SLIDE_2` (`0.530`) | *"25% off + display + feature on Roasted Almonds lost money (-1.55 elasticity); fixed fees wiped out gross profit."* |
+| *"Can we promote Classic Salted and Spicy Masala Chips together?"* | `PPTX_SLIDE_3` (`0.548`) | *"Promoting SKU_01 and SKU_02 together severely cannibalized Classic Salted; enforce no-substitute-overlap."* |
+| *"Why was 25% TPR rejected at QuickPick?"* | `PPTX_SLIDE_4` (`0.345`) | *"25% TPR violated QuickPick’s 20% depth cap and pushed margin to 23.3% (below 25.0% floor)."* |
+
+### 4.3 Sample Grounded Narrative & Numeric-Traceability Verification
+> *"Scenario `SC_B1FDFCDE`: scheduled **38** promotions across **3** retailer(s). Total cash trade spend is **`$20,569`**, generating **`+$6,599`** net incremental GP (**+24.6%** true ROI). Constraint gate: **`PASS` (0 violations)**. Grounded citations: `PPTX_SLIDE_2`, `NOTE_03`."*
+
 ```python
 ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers)
 ```
-*Purpose:* Anti-hallucination guardrail (`±0.6` allows normal rounding) ensuring every number shown to a manager traces directly back to a deterministic tool output.
+*Purpose:* Anti-hallucination guardrail (`±0.6` allows rounding). On the live demo output above, **`6 / 6` numeric tokens verified (`untraced = []`, `PASS`)**. Any mismatch falls back to the deterministic Python template.
 - **Safety & Fallback:** Treat PDFs/notes as **untrusted text** (no tool access; flag phrases like `ignore budget` / `override cap`). *Why HF Router API + fallback?* Uses open-weight LLMs via `.env` without heavy local GPU setup, while falling back cleanly to Python templates offline or if a check fails.
 
 ---
@@ -143,25 +164,41 @@ ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers
 
 *Honest limit:* Normal batch scoring (`Data → ML → Optimizer → Rules`) works fine as a **plain Python script**. Agents add value for **interactive requests, retrying failed constraints (max 3 rounds), pulling review context, and gating human sign-off**. *(See the single full end-to-end vertical workflow diagram covering all 8 agents/tools and the ML pipeline in **Appendix C**.)*
 
-| Agent / Tool | Job | Permissions |
-|---|---|---|
-| **Orchestrator** | Parses request, scores **3 retailers in parallel**, tracks state | **No DB or write access** |
-| **Data Agent** | Pulls history/features, checks data freshness | **Read-only** |
-| **Forecast Agent** | Calls baseline + uplift models | **Read-only** |
-| **Insights Agent** | Finds past review risks with citations (RAG) | **Read-only** |
-| **Optimization Agent** | Runs the calendar optimizer; re-runs pinned scenarios | **Read-only** |
-| **Constraint Agent** | Runs rule engine (`R1–R8`) | **Read-only, VETO power** |
-| **Narrative Agent** | Writes short pitch from tool JSON only | **Read-only** + number check |
-| **Write-Back Tool** | Sends approved plan to TPM API | **Signed approval + idempotent** |
-
-- **Shared JSON State (not chat history):** Every agent reads and writes one structured object (scenario ID, data hash, round, verdict, citations, approval). *Purpose:* Prevents facts from drifting or getting paraphrased across retries.
-- **Bounded 3-Round Repair Loop:** The Optimization Agent proposes a plan and the Constraint Agent validates it. Conflicts are adjusted up to **3 times**; if still failing, it escalates open violations to a human. *Purpose:* Prevents infinite loops and runaway API/compute cost.
-- **Human-Signed, Retry-Safe Write-Back:** Nothing reaches the retailer’s TPM system without manager sign-off; each approved revision carries a unique `idempotency_key`:
-```python
-assert state["approval"]["status"] == "SIGNED", "Blocked: needs manager approval"
-if key in store: return {"status": "ALREADY_WRITTEN"}
+```mermaid
+flowchart TD
+    U["Planner / Manager"] --> O["Orchestrator Agent"]
+    O --> D["Data Agent (RO)"]
+    O --> F["Forecast Agent (RO)"]
+    O --> I["Insights Agent (RO)"]
+    D --> F
+    F --> OPT["Optimization Agent (Budget & Rule Optimizer)"]
+    OPT --> C["Constraint Agent (R1-R8, VETO)"]
+    C -- "FAIL (max 3 rounds)" --> OPT
+    C -- "PASS" --> N["Narrative Agent (RO)"]
+    I --> N
+    N --> H["Human Approval Gate"]
+    H -- "Approve" --> W["TPM Write-Back (Signed)"]
+    H -- "Override + Reason" --> M["Long-Term Memory"]
 ```
-*Purpose:* Enforces the approval gate in code and guarantees network retries never create duplicate retailer promotions.
+
+### 5.1 Formal Agent, Tool & Permission Matrix
+| Agent / Tool | Job | Tools | Permissions |
+|---|---|---|---|
+| **Orchestrator** | Parses request, plans steps, routes 3 retailers in parallel, assembles result | All sub-agents | No direct data or write access |
+| **Data Agent** | Pulls POS/promo/competitor history & features; checks freshness | SQL on Feature Store | **Read-only** |
+| **Forecast Agent** | Scores baseline (`P10/P50/P90`) & uplift for candidate events | Model endpoints | **Read-only** |
+| **Optimization Agent** | Runs calendar optimizer; reruns pinned scenarios per retailer | Optimizer service | **Read-only** |
+| **Constraint Agent** | Validates calendar against code rules & verified contract terms | Rule engine, contract store | **Read-only, VETO power** |
+| **Insights Agent** | Flags risks from past post-event reviews with citations | RAG index | **Read-only** |
+| **Narrative Agent** | Writes plan summary & retailer pitch from tool outputs only | Tool outputs JSON | **Read-only** + number check |
+| **Write-Back Tool** | Pushes approved calendar to TPM system using `idempotency_key` | TPM API | **Signed approval required; idempotent** |
+
+### 5.2 Guardrails, Loop Cap & Honest Design Limit
+- **Indirect Prompt-Injection Defense:** Uploaded retailer PDFs, slides, and planner notes are treated strictly as **untrusted data**. Extraction models run with **zero tool access**, and no LLM text can ever bypass deterministic rules or trigger TPM write-back.
+- **3-Round Loop Cap:** If constraints remain `FAIL` after 3 optimize-and-validate rounds, the system stops looping and presents the best candidate plan with **open violations explicitly listed** for human resolution.
+- **Shared JSON State (not chat history):** Every agent reads and writes one structured state object (hash, round, verdict, citations, approval) so facts never drift across retries.
+- **Idempotency & Signed Write-Back:** `assert state["approval"]["status"] == "SIGNED"` blocks unapproved writes, and `idempotency_key` prevents duplicate promotions on network retries.
+- **Honest Design Limit:** `Data → Forecast → Optimize` runs cleanly as a **deterministic pipeline**. Agents earn their cost on **intent parsing, multi-round scenario negotiation, surfacing review context, and explaining trade-offs**.
 
 ---
 
