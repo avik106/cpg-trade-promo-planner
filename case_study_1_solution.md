@@ -22,18 +22,6 @@
 7. **No learning loop:** Post-event actuals and planner overrides aren’t fed back into next quarter’s plan.
 8. **Trust & human control:** Planners need `[P10–P90]` ranges, clear reasons, `PASS / FAIL` checks, and final approval.
 
-> **Core Tension:** *Maximize incremental profit and volume lift — **without** giving away margin on baseline sales, triggering cannibalization/post-promo dips, or breaking strict retailer contract rules.* Chasing sales blindly loses money and violates contracts; staying overly safe leaves profitable combinations unused.
-
-**Brief Sub-Problems:**
-1. **Separating true lift from normal sales:** Don’t credit discounts for holidays or seasonality.
-2. **Consistent true ROI across retailers:** Account for different funding shares and fixed display/flyer fees.
-3. **Chain-reaction effects:** **Cannibalization** of sister SKUs, **post-promo pantry-loading dips**, and competitor discounts.
-4. **Choice overload at scale:** 400 SKUs × 3 retailers × 13 weeks × multiple depths/mechanics can’t be optimized by hand.
-5. **Hard contract compliance:** Prevent broken budgets, slot limits, cooldown gaps, depth caps, margin floors, and substitute overlap up front.
-6. **Scattered unstructured data:** Rules and lessons sit in PDFs, slide decks, and notes instead of tables.
-7. **No learning loop:** Post-event actuals and planner overrides aren’t fed back into next quarter’s plan.
-8. **Trust & human control:** Planners need `[P10–P90]` ranges, clear reasons, `PASS / FAIL` checks, and final approval.
-
 | Inputs (from Problem Statement) | Outputs (from Problem Statement) |
 |---|---|
 | Weekly POS sell-out by SKU and store | A calendar **per retailer** |
@@ -152,24 +140,7 @@ ok = all(any(abs(n - t) <= 0.6 for t in tool_numbers) for n in extracted_numbers
 
 ## 5. Agentic AI Section (Orchestration, Retry Loop & Human Gate)
 
-*Honest limit:* Normal batch scoring (`Data → ML → Solver → Rules`) works fine as a **plain Python script**. Agents add value for **interactive requests, retrying failed constraints (max 3 rounds), pulling review context, and gating human sign-off**.
-
-```mermaid
-flowchart TD
-    U["Planner / Category Manager"] --> O["Orchestrator Agent"]
-    O --> D["Data Agent (SQL, Read-only)"]
-    O --> F["Forecast Agent (LightGBM + Elasticity, Read-only)"]
-    O --> I["Insights Agent (RAG on Reviews, Read-only)"]
-    D --> F
-    F --> OPT["Optimization Agent (Budget & Rule Optimizer)"]
-    OPT --> C["Constraint Agent (Rule Engine, Veto Power)"]
-    C -- "FAIL (max 3 rounds)" --> OPT
-    C -- "PASS (0 violations)" --> N["Narrative Agent (Tool Outputs Only)"]
-    I --> N
-    N --> H{"Human Approval Gate (Category Manager)"}
-    H -- "Approve & Sign" --> W["Write-Back Tool (Idempotent TPM API)"]
-    H -- "Override + Reason" --> M["Long-Term Memory (Retraining + RAG)"]
-```
+*Honest limit:* Normal batch scoring (`Data → ML → Optimizer → Rules`) works fine as a **plain Python script**. Agents add value for **interactive requests, retrying failed constraints (max 3 rounds), pulling review context, and gating human sign-off**. *(See the single full end-to-end vertical workflow diagram covering all 8 agents/tools and the ML pipeline in **Appendix C**.)*
 
 | Agent / Tool | Job | Permissions |
 |---|---|---|
@@ -250,4 +221,10 @@ Live results and screenshots from the deployed Streamlit app ([https://cpg-trade
 1. **Tab 1 — Promo Calendar & Rules:** ![Promo Calendar & Rules](screenshots/ui_tab1_calendar.png)
 2. **Tab 2 — Multi-Agent Flow & Traceability:** ![Multi-Agent Flow](screenshots/ui_tab2_agents.png)
 
-*Full detailed vertical end-to-end workflow diagram (including ML internals and every AI agent step) is on **Appendix C (Page 7)** of the PDF.*
+## Conclusion & Workflow Walkthrough
+
+*Full vertical workflow diagram (including ML internals and every AI agent) is shown in **Appendix C** of the PDF.*
+
+- **How the workflow runs end-to-end:** (1) The **Orchestrator** reads the planner’s request, scans for prompt injection, and initializes one shared JSON state. (2) Three **read-only workers** run in parallel — **Data** validates `POS vs. shipments` and builds leak-safe features, **ML** estimates normal demand (`LightGBM`), promo lift (`Log-Log Ridge`), `[P10–P90]` ranges, and `True ROI`, while **GenAI/RAG** extracts contract JSON and past-event lessons. (3) The **Optimizer** and deterministic **Rule Engine (`R1–R8`)** loop up to 3 rounds until `PASS`, never letting an LLM do math or approve budgets. (4) The **Narrative Agent** explains only verified numbers, a **Category Manager** approves before TPM write-back, and actuals/overrides feed monthly retraining.
+- **Why this design is practical and defendable:** It fixes the core trade-promo tension (profit vs. margin & contract compliance) using the simplest tool that works at each layer, separates prototype demo values honestly from production scale, and protects every irreversible action behind deterministic checks and human sign-off.
+- **Guiding principle:** *“Predict numbers with ML, handle messy text with GenAI, coordinate workflows and retries with Agents, and keep money and hard rules in deterministic code.”*
